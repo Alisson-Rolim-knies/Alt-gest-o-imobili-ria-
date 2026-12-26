@@ -49,7 +49,7 @@ export function clean(a) {
     const result = {};
     for (const f of fields.flat())
         if (visible(f, a) && a[f.key] !== undefined)
-            result[f.key] = Array.isArray(a[f.key]) ? a[f.key].filter(x => f.options?.includes(x)) : a[f.key].trim();
+            result[f.key] = Array.isArray(a[f.key]) ? a[f.key].filter(x => f.options?.includes(x)) : f.type === "textarea" ? a[f.key].trim() : a[f.key].replace(/\s+/g, " ").trim();
     return result;
 }
 export function cnpjValid(s) {
@@ -89,9 +89,9 @@ export function validate(a, step, schema = fields, quick = false) {
             errors[f.key] = "Informe uma quantidade válida.";
         if (v && f.type === "money" && !/^\d{1,12}(\.\d{1,2})?$/.test(v))
             errors[f.key] = "Informe um valor válido em reais.";
-        if (v && f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))
+        if (v && f.type === "email" && !/^[^\s@,;<>"]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(v))
             errors[f.key] = "Informe um e-mail válido.";
-        if (v && f.type === "tel" && !/^(?:55)?\d{10,11}$/.test(v.replace(/\D/g, "")))
+        if (v && f.type === "tel" && !/^(?:55)?[1-9]{2}\d{8,9}$/.test(v.replace(/\D/g, "")))
             errors[f.key] = "Informe o telefone com DDD.";
         if (v && f.key === "cnpj" && !cnpjValid(v))
             errors[f.key] = "Confira o CNPJ.";

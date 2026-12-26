@@ -42,6 +42,13 @@ function initializeMenu() {
       toggle.focus();
     }
   });
+  document.addEventListener('pointerdown', (event) => {
+    if (!navigation.contains(event.target) && !toggle.contains(event.target)) setMenuOpen(false);
+  });
+  navigation.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    if (next && !navigation.contains(next) && next !== toggle) setMenuOpen(false);
+  });
 }
 
 function initializeContactForm() {
@@ -52,20 +59,33 @@ function initializeContactForm() {
     return document.getElementById(id)?.value.trim() || '';
   }
 
+  // Impede o envio de campos só com espaços e de telefones sem DDD.
+  function validateField(field) {
+    let message = '';
+    if (field.required && !field.value.trim()) message = 'Preencha este campo.';
+    else if (field.id === 'phone' && !/^(?:55)?[1-9]{2}\d{8,9}$/.test(field.value.replace(/\D/g, ''))) {
+      message = 'Informe o telefone com DDD.';
+    }
+    field.setCustomValidity(message);
+  }
+
+  form.addEventListener('input', (event) => event.target.setCustomValidity(''));
+  // A verificação roda no clique porque o navegador só dispara o envio de um formulário válido.
+  form.querySelector('button[type="submit"]').addEventListener('click', () => {
+    form.querySelectorAll('input, select, textarea').forEach(validateField);
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return;
 
     const lines = [
-      'Olá, equipe Alt! Gostaria de conversar sobre a gestão do meu condomínio.',
+      'Olá, equipe Alt!',
       '',
+      `Assunto: ${fieldValue('subject')}`,
       `Nome: ${fieldValue('name')}`,
       `Telefone: ${fieldValue('phone')}`,
     ];
     const optionalFields = [
-      ['email', 'E-mail'],
       ['condo', 'Condomínio'],
-      ['unit', 'Unidade'],
     ];
     optionalFields.forEach(([id, label]) => {
       const value = fieldValue(id);
@@ -97,6 +117,14 @@ function initializeCarousel() {
   let focused = false;
   let timer = null;
 
+  // Cada foto só é baixada quando está para aparecer, para abrir o site mais rápido.
+  function loadSlide(index) {
+    const slide = slides[index];
+    if (!slide.dataset.src) return;
+    slide.src = slide.dataset.src;
+    delete slide.dataset.src;
+  }
+
   function nextAvailableIndex() {
     for (let offset = 1; offset <= slides.length; offset += 1) {
       const index = (current + offset) % slides.length;
@@ -107,6 +135,7 @@ function initializeCarousel() {
 
   function showSlide(index) {
     if (unavailable.has(index)) return;
+    loadSlide(index);
     current = index;
     slides.forEach((slide, position) => {
       const active = position === index;
@@ -126,6 +155,7 @@ function initializeCarousel() {
     window.clearTimeout(timer);
     timer = null;
     if (paused || hovered || focused || document.hidden || slides.length - unavailable.size < 2) return;
+    loadSlide(nextAvailableIndex());
     timer = window.setTimeout(() => {
       showSlide(nextAvailableIndex());
       scheduleNextSlide();
@@ -163,16 +193,18 @@ function initializeCarousel() {
     paused = !paused;
     updatePlayback();
   });
-  carousel.addEventListener('mouseenter', () => {
+  // Só o mouse e o foco pelo teclado pausam: no celular, um toque não trava o carrossel.
+  carousel.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
     hovered = true;
     scheduleNextSlide();
   });
-  carousel.addEventListener('mouseleave', () => {
+  carousel.addEventListener('pointerleave', () => {
     hovered = false;
     scheduleNextSlide();
   });
-  carousel.addEventListener('focusin', () => {
-    focused = true;
+  carousel.addEventListener('focusin', (event) => {
+    focused = event.target.matches(':focus-visible');
     scheduleNextSlide();
   });
   carousel.addEventListener('focusout', (event) => {
@@ -190,10 +222,11 @@ function initializeCarousel() {
   });
   slides.forEach((slide, index) => {
     slide.addEventListener('error', () => markUnavailable(index));
-    if (slide.complete && slide.naturalWidth === 0) markUnavailable(index);
+    if (slide.hasAttribute('src') && slide.complete && slide.naturalWidth === 0) markUnavailable(index);
   });
 
-  updatePlayback();
+  if (document.readyState === 'complete') updatePlayback();
+  else window.addEventListener('load', updatePlayback, { once: true });
 }
 
 // Botão flutuante do WhatsApp: fica oculto enquanto o topo da página está
