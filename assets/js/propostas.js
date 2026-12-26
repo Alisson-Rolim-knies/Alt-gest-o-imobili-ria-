@@ -6,8 +6,10 @@ const stages = ['Dados para sua proposta'];
 const form = document.getElementById('proposal-form');
 const lastStep = stages.length - 1;
 const submissionKey = crypto.randomUUID();
-const startedAt = Date.now();
 let step = 0, answers = {}, consent = false, busy = false, submitted = false;
+
+// Mensagem já escrita para o visitante; os demais erros são técnicos e não aparecem na tela.
+class SubmitError extends Error {}
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -17,7 +19,10 @@ function el(tag, text, className) {
 }
 function showError(message) { document.getElementById('form-error').textContent = message; }
 function refreshFrom(id) {
+  // Redesenhar o formulário não pode apagar os avisos dos campos ainda com erro.
+  const pending = [...form.querySelectorAll('[aria-invalid=true]')].map(input => input.id).filter(key => key !== id);
   render();
+  if (pending.length) markErrors(Object.fromEntries(Object.entries(validate(answers, step)).filter(([key]) => pending.includes(key))));
   document.getElementById(id)?.focus({preventScroll: true});
 }
 function field(f) {
@@ -142,7 +147,7 @@ function render() {
   box.id = 'consent'; box.type = 'checkbox'; box.checked = consent; box.required = true;
   box.onchange = () => { consent = box.checked; showError(''); };
   label.append(box, document.createTextNode('Autorizo a ALT a entrar em contato para preparar minha proposta.'));
-  const privacy = el('a', 'Aviso de privacidade'); privacy.href = '/privacidade-propostas';
+  const privacy = el('a', 'Aviso de privacidade'); privacy.href = '/privacidade-propostas'; privacy.target = '_blank'; privacy.rel = 'noopener';
   const p = el('p', undefined, 'muted'); p.append(privacy);
   review.append(label, p);
   document.getElementById('back').textContent = 'Voltar ao site';
@@ -152,10 +157,7 @@ function render() {
 function move(nextStep) {
   step = nextStep; render(); document.getElementById('stage-heading').focus();
 }
-function displayErrors(errors) {
-  if (Object.keys(errors).some(key => fields[step].some(f => f.key === key && f.optionalDetail))) {
-    render();
-  }
+function markErrors(errors) {
   for (const [key, message] of Object.entries(errors)) {
     const input = document.getElementById(key);
     if (!input) continue;
@@ -163,6 +165,12 @@ function displayErrors(errors) {
     input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', key + '-error');
     const error = el('p', message, 'error'); error.id = key + '-error'; input.parentElement.append(error);
   }
+}
+function displayErrors(errors) {
+  if (Object.keys(errors).some(key => fields[step].some(f => f.key === key && f.optionalDetail))) {
+    render();
+  }
+  markErrors(errors);
   document.getElementById(Object.keys(errors)[0])?.focus();
 }
 form.addEventListener('submit', async event => {
@@ -176,24 +184,31 @@ form.addEventListener('submit', async event => {
     move(Math.max(0, errorStep)); displayErrors(allErrors); return;
   }
   if (!consent) { showError('Autorize o contato para enviar sua solicitação.'); document.getElementById('consent').focus(); return; }
-  const payload = {formVersion: 2, answers: clean(answers), consent, submissionKey, startedAt, website: form.elements.website.value};
+  const payload = {formVersion: 2, answers: clean(answers), consent, submissionKey, elapsedMs: Math.round(performance.now()), website: form.elements.website.value};
   busy = true; showError('');
   for (const control of form.querySelectorAll('button,input,select,textarea')) control.disabled = true;
   document.getElementById('next').textContent = 'Enviando…';
   try {
     const response = await fetch('/api/propostas', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(35000)});
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Não foi possível registrar agora. Tente novamente.');
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.protocol) throw new SubmitError(data.error || 'Não conseguimos enviar agora. Tente novamente em alguns instantes.');
     submitted = true;
     const card = form.parentElement;
-    card.replaceChildren(el('div', '✓', 'success-mark'), el('h2', 'Solicitação recebida!'), el('p', 'Nossa equipe entrará em contato para entender os detalhes e preparar a proposta do seu condomínio.'), el('p', `Protocolo: ${data.protocol}`, 'muted'));
-    const contact = el('a', 'Falar com a ALT pelo WhatsApp ↗', 'button'); contact.href = 'https://wa.me/5555991016243'; card.append(contact);
+    const title = el('h2', 'Solicitação recebida!'); title.tabIndex = -1;
+    card.replaceChildren(el('div', '✓', 'success-mark'), title, el('p', 'Nossa equipe entrará em contato para entender os detalhes e preparar a proposta do seu condomínio.'), el('p', `Protocolo: ${data.protocol}. Guarde este número. Atendemos de segunda a sexta, das 9h às 12h e das 14h às 18h.`, 'muted'));
+    const contact = el('a', 'Falar com a ALT pelo WhatsApp ↗', 'button'); contact.href = 'https://wa.me/5555991016243'; contact.target = '_blank'; contact.rel = 'noopener'; card.append(contact);
+    title.focus();
   } catch (error) {
-    showError((error.name === 'TimeoutError' ? 'O envio demorou mais que o esperado. Tente novamente.' : error.message) + ' Suas respostas foram mantidas.');
+    const reason = error.name === 'TimeoutError' ? 'O envio demorou mais que o esperado. Tente novamente.'
+      : error instanceof SubmitError ? error.message
+      : 'Não conseguimos enviar agora. Confira sua conexão e tente novamente.';
+    showError(reason + ' Suas respostas foram mantidas. Se preferir, fale com a Alt pelo WhatsApp: ');
+    const help = el('a', '(55) 99101-6243'); help.href = 'https://wa.me/5555991016243'; help.target = '_blank'; help.rel = 'noopener';
+    document.getElementById('form-error').append(help);
   } finally {
     busy = false;
     for (const control of form.querySelectorAll('button,input,select,textarea')) control.disabled = false;
-    const next = document.getElementById('next'); if (next) next.textContent = 'Solicitar proposta →';
+    const next = document.getElementById('next'); if (next) { next.textContent = 'Solicitar proposta →'; next.focus({preventScroll: true}); }
   }
 });
 document.getElementById('back').onclick = () => step ? move(step - 1) : location.assign('/');

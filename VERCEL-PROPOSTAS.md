@@ -64,3 +64,9 @@ PDFs são gerados em memória, sem arquivo público. A fonte padrão suporta por
 ## Verificações desta implementação
 
 Nove testes automatizados passaram: condições dos campos, validação no servidor, gravação antes do envio, duplicidade, retenção em falhas, configuração ausente, limite de tentativas, proteção HTTP e anexo PDF. O PDF de teste foi gerado e inspecionado visualmente. O build estático passou. Neon e entrega real pelo Resend não foram testados sem credenciais do projeto; precisam de validação em Preview.
+
+## Prazo de guarda dos dados
+
+As solicitações são apagadas do banco 30 dias depois do envio. A Vercel chama /api/limpar-propostas uma vez por dia (configuração crons em vercel.json) e a rotina só começa a valer na versão publicada em produção. O prazo está em RETENTION_DAYS, no arquivo server/store.js, e precisa ser igual ao do aviso de privacidade. A variável CRON_SECRET é opcional: se for criada, a Vercel a envia e a rotina passa a exigi-la.
+
+A rotina não alcança os PDFs recebidos por e-mail nem os registros do Resend. A exclusão na caixa de entrada precisa ser feita pela ALT.
