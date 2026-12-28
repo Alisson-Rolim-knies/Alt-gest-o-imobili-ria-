@@ -6,6 +6,7 @@ Site institucional estático, com um formulário de proposta que grava a solicit
 
 - `index.html`: página inicial.
 - `solicitar-proposta.html` e `assets/js/propostas.js`: formulário de proposta.
+- `shared/services.js`: textos das páginas de serviço, geradas na publicação por `scripts/service-page.mjs`. Uma página nova também precisa do endereço em `vercel.json` e `sitemap.xml`.
 - `privacidade-propostas.html`: aviso de privacidade do formulário. Ao mudar o texto, atualize a versão gravada em `server/store.js`.
 - `assets/`: estilos, scripts e imagens.
 - `shared/proposal.js`: perguntas e validação usadas no navegador e no servidor.

@@ -23,6 +23,18 @@
     {
       "source": "/privacidade-propostas",
       "destination": "/privacidade-propostas.html"
+    },
+    {
+      "source": "/gestao-financeira-de-condominios",
+      "destination": "/gestao-financeira-de-condominios.html"
+    },
+    {
+      "source": "/manutencoes-obrigatorias-em-condominios",
+      "destination": "/manutencoes-obrigatorias-em-condominios.html"
+    },
+    {
+      "source": "/assembleias-de-condominio",
+      "destination": "/assembleias-de-condominio.html"
     }
   ],
   "headers": [

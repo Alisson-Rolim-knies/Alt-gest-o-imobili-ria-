@@ -333,3 +333,18 @@ footer { background: var(--color-dark); color: #fff; }
   .banner-brand > span { margin: 0; }
   .banner-title { font-size: 27px; }
 }
+
+/* Páginas de serviço */
+.services .text-link { display: inline-block; margin-top: 14px; color: var(--color-primary); }
+.service-hero { padding-top: 40px; padding-bottom: 60px; }
+.service-hero h1 { max-width: 820px; font-size: clamp(34px, 4vw, 54px); font-weight: 800; letter-spacing: -1.6px; line-height: 1.12; margin-bottom: 20px; }
+.service-hero .lead { max-width: 640px; }
+.breadcrumb { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 34px; font-size: 14px; color: var(--color-text-muted); }
+.breadcrumb a { text-decoration: underline; text-underline-offset: 4px; }
+.service-context h2 { font-size: 23px; letter-spacing: -.5px; margin-bottom: 12px; }
+.service-context p { color: var(--color-text-muted); }
+.service-context p:last-child { margin-bottom: 0; }
+.related-services { padding-bottom: 75px; }
+.related-services h2 { font-size: 23px; letter-spacing: -.5px; }
+.related-services ul { display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 0; padding: 0; list-style: none; }
+.related-services .text-link { color: var(--color-primary); }
